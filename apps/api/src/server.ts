@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { createOrder, demoMode, findUserByEmail, findUserById, getCatalog, getOrderByNumber, getOverview, insertUser, listOrders, listProductsForAdmin, mutateProduct, pool, updateOrderStatus, updatePaymentResult, attachMpesaRequest } from './store.js';
+import { createOrder, demoMode, findUserByEmail, findUserById, getCatalog, getOrderByNumber, getOverview, insertUser, listOrders, listProductsForAdmin, mutateProduct, pool, updateOrderStatus, updatePaymentResult, attachMpesaRequest, listCustomerOrders } from './store.js';
 import type { OrderStatus, Role } from './types.js';
 
 const app = express();
@@ -102,6 +102,15 @@ app.post('/api/auth/login', async (req, res, next) => {
 app.get('/api/auth/me', authenticate, async (req: AuthedRequest, res, next) => {
   try { const user = await findUserById(req.user!.id); if (!user) return res.status(404).json({ message: 'Account not found.' }); res.json({ id:user.id,name:user.name,email:user.email,phone:user.phone,role:user.role }); }
   catch (e) { next(e); }
+});
+
+
+app.get('/api/account/orders', authenticate, async (req: AuthedRequest, res, next) => {
+  try {
+    if (req.user!.role !== 'customer') return res.status(403).json({ message: 'Customer account access is required.' });
+    const orders = await listCustomerOrders(req.user!.id, 30);
+    res.json({ orders });
+  } catch (e) { next(e); }
 });
 
 app.post('/api/orders', async (req: AuthedRequest, res, next) => {

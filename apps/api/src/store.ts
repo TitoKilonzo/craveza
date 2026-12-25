@@ -93,7 +93,7 @@ export async function createOrder(input: CreateOrderInput) {
     else if (input.couponCode) throw new Error('That promo code is invalid or does not apply to this order.');
     const delivery = input.deliveryType === 'delivery' && subtotal < 2500 ? 250 : 0;
     const service = 40;
-    const order = { id: randomUUID(), orderNumber: orderNumber(), customerName: input.customerName, customerPhone: input.customerPhone, customerEmail: input.customerEmail || null, deliveryType: input.deliveryType, deliveryAddress: input.deliveryAddress || null, deliveryInstructions: input.deliveryInstructions || null, status: 'pending' as OrderStatus, paymentMethod: input.paymentMethod, paymentStatus: 'pending', subtotal, discount, deliveryFee: delivery, serviceFee: service, total: subtotal - discount + delivery + service, createdAt: new Date().toISOString() };
+    const order = { id: randomUUID(), userId: input.userId || null, orderNumber: orderNumber(), customerName: input.customerName, customerPhone: input.customerPhone, customerEmail: input.customerEmail || null, deliveryType: input.deliveryType, deliveryAddress: input.deliveryAddress || null, deliveryInstructions: input.deliveryInstructions || null, status: 'pending' as OrderStatus, paymentMethod: input.paymentMethod, paymentStatus: 'pending', subtotal, discount, deliveryFee: delivery, serviceFee: service, total: subtotal - discount + delivery + service, createdAt: new Date().toISOString() };
     demoOrders.unshift(order);
     for (const line of requested) demoOrderItems.push({ orderId: order.id, productId: line.product.id, productName: line.product.name, unitPrice: line.product.price, quantity: line.quantity, lineTotal: line.product.price * line.quantity });
     return { ...order, items: demoOrderItems.filter(x => x.orderId === order.id) };
@@ -156,6 +156,34 @@ export async function listOrders(page = 1, limit = 25) {
   ]);
   return { orders: result.rows.map((r: any) => ({ id: r.id, orderNumber: r.order_number, customerName: r.customer_name, customerPhone: r.customer_phone, deliveryType: r.delivery_type, deliveryAddress: r.delivery_address, status: r.status, paymentMethod: r.payment_method, paymentStatus: r.payment_status, subtotal: Number(r.subtotal_kes), discount: Number(r.discount_kes), deliveryFee: Number(r.delivery_fee_kes), serviceFee: Number(r.service_fee_kes), total: Number(r.total_kes), createdAt: r.created_at, items: r.items })), total: Number(count.rows[0].total) };
 }
+
+export async function listCustomerOrders(userId: string, limit = 30) {
+  if (!pool) {
+    const orders = demoOrders.filter(order => order.userId === userId).slice(0, limit).map(order => ({
+      ...order,
+      items: demoOrderItems.filter(item => item.orderId === order.id)
+    }));
+    return orders;
+  }
+  const result = await pool.query(`
+    SELECT o.id, o.order_number, o.customer_name, o.status, o.payment_method, o.payment_status,
+           o.total_kes, o.created_at,
+           COALESCE(json_agg(json_build_object('productName', oi.product_name, 'quantity', oi.quantity, 'lineTotal', oi.line_total_kes))
+             FILTER (WHERE oi.id IS NOT NULL), '[]') AS items
+    FROM orders o
+    LEFT JOIN order_items oi ON oi.order_id = o.id
+    WHERE o.user_id = $1
+    GROUP BY o.id
+    ORDER BY o.created_at DESC
+    LIMIT $2
+  `, [userId, limit]);
+  return result.rows.map((row: any) => ({
+    id: row.id, orderNumber: row.order_number, customerName: row.customer_name, status: row.status,
+    paymentMethod: row.payment_method, paymentStatus: row.payment_status, total: Number(row.total_kes),
+    createdAt: row.created_at, items: row.items
+  }));
+}
+
 export async function updateOrderStatus(id: string, status: OrderStatus) {
   if (!pool) {
     const order = demoOrders.find(o => o.id === id || o.orderNumber === id);

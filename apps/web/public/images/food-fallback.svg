@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" role="img" aria-label="Craveza kitchen food image placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#211711"/><stop offset="1" stop-color="#5d2c1e"/></linearGradient>
+    <radialGradient id="plate"><stop stop-color="#fff9ed"/><stop offset=".83" stop-color="#e9d8c3"/><stop offset="1" stop-color="#aa9078"/></radialGradient>
+    <linearGradient id="bun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5bd67"/><stop offset="1" stop-color="#b85b25"/></linearGradient>
+    <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="900" height="640" fill="url(#bg)"/>
+  <circle cx="450" cy="355" r="240" fill="#080604" opacity=".35" filter="url(#shadow)"/>
+  <ellipse cx="450" cy="360" rx="290" ry="205" fill="url(#plate)"/>
+  <ellipse cx="450" cy="360" rx="250" ry="166" fill="#fffaf1" opacity=".65"/>
+  <path d="M270 355c12-88 86-145 180-145s168 57 180 145H270Z" fill="url(#bun)" stroke="#9d4d22" stroke-width="8"/>
+  <g fill="#fff0c6" opacity=".95"><ellipse cx="365" cy="267" rx="5" ry="10" transform="rotate(-28 365 267)"/><ellipse cx="410" cy="244" rx="5" ry="10" transform="rotate(15 410 244)"/><ellipse cx="460" cy="252" rx="5" ry="10" transform="rotate(-15 460 252)"/><ellipse cx="510" cy="270" rx="5" ry="10" transform="rotate(25 510 270)"/></g>
+  <path d="M282 360c75 28 261 28 336 0l-24 39H305Z" fill="#4e8b39"/>
+  <path d="M300 390c100-24 198-24 300 0l-15 34H315Z" fill="#e1aa32"/>
+  <path d="M305 421c90-28 200-28 290 0l-16 55H321Z" fill="#63331f"/>
+  <path d="M322 476c74-25 182-25 256 0-12 42-52 65-128 65s-116-23-128-65Z" fill="url(#bun)" stroke="#9d4d22" stroke-width="7"/>
+  <text x="450" y="598" fill="#f5c18b" font-family="Arial,sans-serif" font-size="26" font-weight="700" text-anchor="middle" letter-spacing="7">CRAVEZA KITCHEN</text>
+</svg>

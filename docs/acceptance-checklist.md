@@ -29,3 +29,16 @@
 - [ ] Daraja sandbox flow is tested end-to-end before live credentials are considered.
 - [ ] Backups, logs, error tracking, monitoring and recovery procedures are configured.
 - [ ] Restaurant contact information, service area, hours, fees, offer terms and image licences are verified.
+
+
+## Account and navigation refinements
+
+- [ ] Header account action opens `/sign-in` when signed out and `/account` when signed in.
+- [ ] Sign-in and sign-up screens each provide a route to the other and a Back to home link.
+- [ ] Successful customer authentication opens `/account`; successful admin/staff authentication opens `/admin`.
+- [ ] Customer orders placed while signed in appear in the authenticated customer portal through `GET /api/account/orders`.
+- [ ] Portal links to menu and offers return to the storefront and scroll to the correct section.
+- [ ] Footer destinations (contact, delivery, FAQ, privacy and terms) open internal pages.
+- [ ] More navigation dropdown opens and closes correctly on desktop and mobile.
+- [ ] Remote image failures show the bundled local fallback asset instead of a broken-image icon.
+- [ ] Body copy, forms, dropdowns, buttons and admin data labels remain legible on mobile and desktop.
