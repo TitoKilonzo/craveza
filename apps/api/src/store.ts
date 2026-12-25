@@ -1,16 +1,9 @@
-import { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { Prisma } from './generated/prisma/client.js';
+import { demoMode, prisma } from './db/prisma.js';
 import type { CreateOrderInput, OrderStatus, ProductRecord, UserRecord } from './types.js';
 
-const databaseUrl = process.env.DATABASE_URL;
-export const pool = databaseUrl ? new Pool({
-  connectionString: databaseUrl,
-  max: Number(process.env.DB_POOL_MAX || 10),
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
-  ssl: process.env.NODE_ENV === 'production' && process.env.DB_SSL !== 'false' ? { rejectUnauthorized: false } : undefined
-}) : null;
-export const demoMode = !pool;
+export { demoMode, prisma };
 
 const categories = [
   { id: 'cat-burgers', name: 'Burgers', slug: 'burgers', sortOrder: 1 },
@@ -18,8 +11,9 @@ const categories = [
   { id: 'cat-mains', name: 'Mains', slug: 'mains', sortOrder: 3 },
   { id: 'cat-sides', name: 'Sides', slug: 'sides', sortOrder: 4 },
   { id: 'cat-desserts', name: 'Desserts', slug: 'desserts', sortOrder: 5 },
-  { id: 'cat-drinks', name: 'Drinks', slug: 'drinks', sortOrder: 6 }
+  { id: 'cat-drinks', name: 'Drinks', slug: 'drinks', sortOrder: 6 },
 ];
+
 const demoProducts: ProductRecord[] = [
   { id: 'dish-ember-burger', name: 'Craveza Signature Burger', slug: 'the-ember-burger', description: 'Smoky grilled beef, mature cheddar, caramelised onion, crisp lettuce and our signature Craveza sauce.', categoryId: 'cat-burgers', categoryName: 'Burgers', price: 850, imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=85', badge: 'Bestseller', isFeatured: true, isAvailable: true, stockQuantity: null, prepMinutes: 18, rating: 4.9, reviewCount: 128 },
   { id: 'dish-double-smoke', name: 'Double Smoke Stack', slug: 'double-smoke-stack', description: 'Two flame-seared patties, smoked cheese, pickles and smoky house relish.', categoryId: 'cat-burgers', categoryName: 'Burgers', price: 1190, imageUrl: 'https://images.unsplash.com/photo-1553979459-d2229ba7433a?auto=format&fit=crop&w=900&q=85', badge: 'For the hungry', isFeatured: true, isAvailable: true, stockQuantity: null, prepMinutes: 20, rating: 4.8, reviewCount: 86 },
@@ -33,7 +27,7 @@ const demoProducts: ProductRecord[] = [
   { id: 'dish-chocolate', name: 'Warm Chocolate Fondant', slug: 'warm-chocolate-fondant', description: 'Dark chocolate cake with a soft molten centre, served warm.', categoryId: 'cat-desserts', categoryName: 'Desserts', price: 520, imageUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=900&q=85', badge: 'Indulgent', isFeatured: false, isAvailable: true, stockQuantity: null, prepMinutes: 8, rating: 4.8, reviewCount: 42 },
   { id: 'dish-juice', name: 'Fresh Passion Cooler', slug: 'fresh-passion-cooler', description: 'Fresh passion fruit, a squeeze of lime and just the right amount of sparkle.', categoryId: 'cat-drinks', categoryName: 'Drinks', price: 260, imageUrl: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=900&q=85', badge: 'Refreshing', isFeatured: false, isAvailable: true, stockQuantity: null, prepMinutes: 4, rating: 4.7, reviewCount: 31 },
   { id: 'dish-combo', name: 'Craveza House Combo', slug: 'ember-house-combo', description: 'Our signature Craveza Signature Burger with golden fries and a chilled passion cooler. The little feast that makes a big moment.', categoryId: 'cat-mains', categoryName: 'Mains', price: 1190, imageUrl: 'https://images.unsplash.com/photo-1571091718767-18b5b1457add?auto=format&fit=crop&w=900&q=85', badge: 'Combo deal', isFeatured: true, isAvailable: true, stockQuantity: null, prepMinutes: 22, rating: 4.9, reviewCount: 64 },
-  { id: 'dish-milkshake', name: 'Salted Caramel Shake', slug: 'salted-caramel-shake', description: 'Thick vanilla bean milkshake, salted caramel and whipped cream.', categoryId: 'cat-drinks', categoryName: 'Drinks', price: 420, imageUrl: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=900&q=85', badge: null, isFeatured: false, isAvailable: true, stockQuantity: null, prepMinutes: 5, rating: 4.8, reviewCount: 27 }
+  { id: 'dish-milkshake', name: 'Salted Caramel Shake', slug: 'salted-caramel-shake', description: 'Thick vanilla bean milkshake, salted caramel and whipped cream.', categoryId: 'cat-drinks', categoryName: 'Drinks', price: 420, imageUrl: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=900&q=85', badge: null, isFeatured: false, isAvailable: true, stockQuantity: null, prepMinutes: 5, rating: 4.8, reviewCount: 27 },
 ];
 
 const demoUsers: UserRecord[] = [];
@@ -41,47 +35,135 @@ const demoOrders: any[] = [];
 const demoOrderItems: any[] = [];
 
 function mapProduct(row: any): ProductRecord {
-  return { id: row.id, name: row.name, slug: row.slug, description: row.description, categoryId: row.category_id, categoryName: row.category_name, price: Number(row.price_kes), imageUrl: row.image_url, badge: row.badge, isFeatured: row.is_featured, isAvailable: row.is_available, stockQuantity: row.stock_quantity === null ? null : Number(row.stock_quantity), prepMinutes: Number(row.prep_minutes), rating: Number(row.rating), reviewCount: Number(row.review_count) };
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    categoryId: row.categoryId ?? row.category_id,
+    categoryName: row.category?.name ?? row.category_name,
+    price: Number(row.priceKes ?? row.price_kes),
+    imageUrl: row.imageUrl ?? row.image_url,
+    badge: row.badge,
+    isFeatured: row.isFeatured ?? row.is_featured,
+    isAvailable: row.isAvailable ?? row.is_available,
+    stockQuantity: (row.stockQuantity !== undefined ? row.stockQuantity : row.stock_quantity) == null ? null : Number(row.stockQuantity !== undefined ? row.stockQuantity : row.stock_quantity),
+    prepMinutes: Number(row.prepMinutes ?? row.prep_minutes),
+    rating: Number(row.rating),
+    reviewCount: Number(row.reviewCount ?? row.review_count),
+  };
 }
+
 function mapUser(row: any): UserRecord {
-  return { id: row.id, name: row.name, email: row.email, phone: row.phone, passwordHash: row.password_hash, role: row.role };
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    passwordHash: row.passwordHash ?? row.password_hash,
+    role: row.role,
+  };
 }
+
 function orderNumber() {
-  return `ES${new Date().toISOString().slice(2, 10).replaceAll('-', '')}${Math.floor(1000 + Math.random() * 9000)}`;
+  return `CR${Date.now().toString(36).toUpperCase().slice(-6)}${randomUUID().slice(0, 4).toUpperCase()}`;
+}
+
+function phoneDigits(phone: string) {
+  return phone.replace(/\D/g, '').slice(-9);
+}
+
+function mapOrderItems(items: any[]) {
+  return items.map((item) => ({
+    productId: item.productId ?? item.product_id ?? null,
+    productName: item.productName ?? item.product_name,
+    quantity: Number(item.quantity),
+    unitPrice: Number(item.unitPriceKes ?? item.unit_price_kes ?? item.unitPrice ?? 0),
+    lineTotal: Number(item.lineTotalKes ?? item.line_total_kes ?? item.lineTotal ?? 0),
+  }));
+}
+
+function mapAdminOrder(row: any) {
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber ?? row.order_number,
+    customerName: row.customerName ?? row.customer_name,
+    customerPhone: row.customerPhone ?? row.customer_phone,
+    deliveryType: row.deliveryType ?? row.delivery_type,
+    deliveryAddress: row.deliveryAddress ?? row.delivery_address,
+    status: row.status,
+    paymentMethod: row.paymentMethod ?? row.payment_method,
+    paymentStatus: row.paymentStatus ?? row.payment_status,
+    subtotal: Number(row.subtotalKes ?? row.subtotal_kes ?? row.subtotal ?? 0),
+    discount: Number(row.discountKes ?? row.discount_kes ?? row.discount ?? 0),
+    deliveryFee: Number(row.deliveryFeeKes ?? row.delivery_fee_kes ?? row.deliveryFee ?? 0),
+    serviceFee: Number(row.serviceFeeKes ?? row.service_fee_kes ?? row.serviceFee ?? 0),
+    total: Number(row.totalKes ?? row.total_kes ?? row.total ?? 0),
+    createdAt: row.createdAt ?? row.created_at,
+    items: mapOrderItems(row.items ?? []),
+  };
+}
+
+function jsonValue(value: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  return value === undefined || value === null ? Prisma.DbNull : value as Prisma.InputJsonValue;
 }
 
 export async function getCatalog() {
-  if (!pool) return { categories, products: demoProducts.filter(p => p.isAvailable) };
-  const [catResult, productResult] = await Promise.all([
-    pool.query('SELECT id, name, slug, sort_order FROM categories WHERE is_active = TRUE ORDER BY sort_order, name'),
-    pool.query(`SELECT p.*, c.name AS category_name FROM products p JOIN categories c ON c.id=p.category_id WHERE p.is_available=TRUE AND c.is_active=TRUE ORDER BY p.is_featured DESC, p.created_at DESC`)
+  if (!prisma) return { categories, products: demoProducts.filter((product) => product.isAvailable) };
+  const [categoryRows, productRows] = await Promise.all([
+    prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, slug: true, sortOrder: true },
+    }),
+    prisma.product.findMany({
+      where: { isAvailable: true, category: { isActive: true } },
+      include: { category: { select: { name: true } } },
+      orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+    }),
   ]);
-  return { categories: catResult.rows.map(r => ({ id: r.id, name: r.name, slug: r.slug, sortOrder: r.sort_order })), products: productResult.rows.map(mapProduct) };
+  return {
+    categories: categoryRows,
+    products: productRows.map(mapProduct),
+  };
 }
+
 export async function findUserByEmail(email: string) {
-  if (!pool) return demoUsers.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
-  const result = await pool.query('SELECT * FROM users WHERE LOWER(email)=LOWER($1) AND is_active=TRUE LIMIT 1', [email]);
-  return result.rows[0] ? mapUser(result.rows[0]) : null;
+  if (!prisma) return demoUsers.find((user) => user.email.toLowerCase() === email.toLowerCase()) || null;
+  const row = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: 'insensitive' }, isActive: true },
+  });
+  return row ? mapUser(row) : null;
 }
+
 export async function findUserById(id: string) {
-  if (!pool) return demoUsers.find(u => u.id === id) || null;
-  const result = await pool.query('SELECT * FROM users WHERE id=$1 AND is_active=TRUE LIMIT 1', [id]);
-  return result.rows[0] ? mapUser(result.rows[0]) : null;
+  if (!prisma) return demoUsers.find((user) => user.id === id) || null;
+  const row = await prisma.user.findFirst({ where: { id, isActive: true } });
+  return row ? mapUser(row) : null;
 }
+
 export async function insertUser(input: Omit<UserRecord, 'id'>) {
-  if (!pool) {
+  if (!prisma) {
     const user = { ...input, id: randomUUID() };
     demoUsers.push(user);
     return user;
   }
-  const result = await pool.query('INSERT INTO users(name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING *', [input.name, input.email, input.phone, input.passwordHash, input.role]);
-  return mapUser(result.rows[0]);
+  const row = await prisma.user.create({
+    data: {
+      name: input.name,
+      email: input.email.toLowerCase(),
+      phone: input.phone,
+      passwordHash: input.passwordHash,
+      role: input.role,
+    },
+  });
+  return mapUser(row);
 }
 
 export async function createOrder(input: CreateOrderInput) {
-  if (!pool) {
-    const requested = input.items.map(line => {
-      const product = demoProducts.find(p => p.id === line.productId && p.isAvailable);
+  if (!prisma) {
+    const requested = input.items.map((line) => {
+      const product = demoProducts.find((item) => item.id === line.productId && item.isAvailable);
       if (!product) throw new Error('One of the selected dishes is no longer available. Please refresh your menu.');
       if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
       return { product, quantity: line.quantity };
@@ -89,187 +171,363 @@ export async function createOrder(input: CreateOrderInput) {
     if (!requested.length) throw new Error('Your cart is empty.');
     const subtotal = requested.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
     let discount = 0;
-    if (input.couponCode?.toUpperCase() === 'CRAVEZA10' && subtotal >= 1000) discount = Math.min(500, Math.round(subtotal * .1));
+    if (input.couponCode?.toUpperCase() === 'CRAVEZA10' && subtotal >= 1000) discount = Math.min(500, Math.round(subtotal * 0.1));
     else if (input.couponCode) throw new Error('That promo code is invalid or does not apply to this order.');
     const delivery = input.deliveryType === 'delivery' && subtotal < 2500 ? 250 : 0;
     const service = 40;
-    const order = { id: randomUUID(), userId: input.userId || null, orderNumber: orderNumber(), customerName: input.customerName, customerPhone: input.customerPhone, customerEmail: input.customerEmail || null, deliveryType: input.deliveryType, deliveryAddress: input.deliveryAddress || null, deliveryInstructions: input.deliveryInstructions || null, status: 'pending' as OrderStatus, paymentMethod: input.paymentMethod, paymentStatus: 'pending', subtotal, discount, deliveryFee: delivery, serviceFee: service, total: subtotal - discount + delivery + service, createdAt: new Date().toISOString() };
+    const order = {
+      id: randomUUID(), userId: input.userId || null, orderNumber: orderNumber(), customerName: input.customerName,
+      customerPhone: input.customerPhone, customerEmail: input.customerEmail || null, deliveryType: input.deliveryType,
+      deliveryAddress: input.deliveryAddress || null, deliveryInstructions: input.deliveryInstructions || null,
+      status: 'pending' as OrderStatus, paymentMethod: input.paymentMethod, paymentStatus: 'pending', subtotal,
+      discount, deliveryFee: delivery, serviceFee: service, total: subtotal - discount + delivery + service, createdAt: new Date().toISOString(),
+    };
     demoOrders.unshift(order);
-    for (const line of requested) demoOrderItems.push({ orderId: order.id, productId: line.product.id, productName: line.product.name, unitPrice: line.product.price, quantity: line.quantity, lineTotal: line.product.price * line.quantity });
-    return { ...order, items: demoOrderItems.filter(x => x.orderId === order.id) };
+    for (const line of requested) {
+      demoOrderItems.push({ orderId: order.id, productId: line.product.id, productName: line.product.name, unitPrice: line.product.price, quantity: line.quantity, lineTotal: line.product.price * line.quantity });
+    }
+    return { ...order, items: demoOrderItems.filter((item) => item.orderId === order.id) };
   }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const ids = input.items.map(i => i.productId);
+
+  return prisma.$transaction(async (tx) => {
+    const ids = input.items.map((item) => item.productId);
     if (!ids.length) throw new Error('Your cart is empty.');
-    for (const line of input.items) if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
-    const result = await client.query(`SELECT p.*, c.name AS category_name FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id = ANY($1::uuid[]) AND p.is_available=TRUE FOR UPDATE OF p`, [ids]);
-    if (result.rows.length !== new Set(ids).size) throw new Error('One of the selected dishes is no longer available. Please refresh your menu.');
-    const productMap = new Map<string, ProductRecord>(result.rows.map((row: any): [string, ProductRecord] => [String(row.id), mapProduct(row)]));
-    const lines = input.items.map(line => {
+    for (const line of input.items) {
+      if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
+    }
+
+    // Lock menu rows in a deterministic order so concurrent checkouts cannot oversell stock.
+    const lockedProducts = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT id FROM products
+      WHERE id IN (${Prisma.join(ids)}) AND is_available = TRUE
+      ORDER BY id
+      FOR UPDATE
+    `);
+    if (lockedProducts.length !== new Set(ids).size) throw new Error('One of the selected dishes is no longer available. Please refresh your menu.');
+
+    const productRows = await tx.product.findMany({
+      where: { id: { in: ids }, isAvailable: true },
+      include: { category: { select: { name: true } } },
+    });
+    const productMap = new Map<string, ProductRecord>(productRows.map((row) => [row.id, mapProduct(row)]));
+    const lines = input.items.map((line) => {
       const product = productMap.get(line.productId);
       if (!product) throw new Error('A selected dish could not be found.');
       if (product.stockQuantity !== null && product.stockQuantity < line.quantity) throw new Error(`${product.name} does not have enough stock.`);
       return { product, quantity: line.quantity };
     });
+
     const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
     let discount = 0;
-    if (input.couponCode) {
-      const couponResult = await client.query(`SELECT * FROM coupons WHERE code=UPPER($1) AND is_active=TRUE AND starts_at<=NOW() AND (expires_at IS NULL OR expires_at>NOW()) AND (usage_limit IS NULL OR usage_count<usage_limit) FOR UPDATE`, [input.couponCode]);
-      const coupon = couponResult.rows[0];
-      if (!coupon || subtotal < Number(coupon.min_order_kes)) throw new Error('That promo code is invalid or does not apply to this order.');
-      discount = coupon.discount_type === 'percent' ? Math.round(subtotal * Number(coupon.discount_value) / 100) : Number(coupon.discount_value);
-      if (coupon.max_discount_kes) discount = Math.min(discount, Number(coupon.max_discount_kes));
+    const couponCode = input.couponCode?.trim().toUpperCase();
+    if (couponCode) {
+      // Coupon usage is locked and incremented in the same transaction as the order.
+      const lockedCoupons = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT id FROM coupons
+        WHERE code = ${couponCode}
+          AND is_active = TRUE
+          AND starts_at <= NOW()
+          AND (expires_at IS NULL OR expires_at > NOW())
+          AND (usage_limit IS NULL OR usage_count < usage_limit)
+        FOR UPDATE
+      `);
+      const coupon = lockedCoupons[0] ? await tx.coupon.findUnique({ where: { id: lockedCoupons[0].id } }) : null;
+      if (!coupon || subtotal < coupon.minOrderKes) throw new Error('That promo code is invalid or does not apply to this order.');
+      discount = coupon.discountType === 'percent' ? Math.round(subtotal * coupon.discountValue / 100) : coupon.discountValue;
+      if (coupon.maxDiscountKes !== null) discount = Math.min(discount, coupon.maxDiscountKes);
       discount = Math.min(discount, subtotal);
-      await client.query('UPDATE coupons SET usage_count=usage_count+1 WHERE id=$1', [coupon.id]);
+      await tx.coupon.update({ where: { id: coupon.id }, data: { usageCount: { increment: 1 } } });
     }
+
     const delivery = input.deliveryType === 'delivery' && subtotal < 2500 ? 250 : 0;
     const service = 40;
     const total = subtotal - discount + delivery + service;
-    const number = orderNumber();
-    const orderResult = await client.query(`INSERT INTO orders(order_number,user_id,customer_name,customer_phone,customer_email,delivery_type,delivery_address,delivery_instructions,payment_method,subtotal_kes,discount_kes,delivery_fee_kes,service_fee_kes,total_kes,coupon_code) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`, [number, input.userId || null, input.customerName, input.customerPhone, input.customerEmail || null, input.deliveryType, input.deliveryAddress || null, input.deliveryInstructions || null, input.paymentMethod, subtotal, discount, delivery, service, total, input.couponCode?.toUpperCase() || null]);
-    const order = orderResult.rows[0];
-    const items = [];
+    const order = await tx.order.create({
+      data: {
+        orderNumber: orderNumber(),
+        userId: input.userId || null,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        customerEmail: input.customerEmail || null,
+        deliveryType: input.deliveryType,
+        deliveryAddress: input.deliveryAddress || null,
+        deliveryInstructions: input.deliveryInstructions || null,
+        paymentMethod: input.paymentMethod,
+        subtotalKes: subtotal,
+        discountKes: discount,
+        deliveryFeeKes: delivery,
+        serviceFeeKes: service,
+        totalKes: total,
+        couponCode: couponCode || null,
+        items: {
+          create: lines.map((line) => ({
+            productId: line.product.id,
+            productName: line.product.name,
+            unitPriceKes: line.product.price,
+            quantity: line.quantity,
+            lineTotalKes: line.product.price * line.quantity,
+          })),
+        },
+        payments: {
+          create: {
+            provider: input.paymentMethod === 'mpesa' ? 'mpesa' : 'cash',
+            amountKes: total,
+            phone: input.customerPhone,
+            status: 'pending',
+          },
+        },
+      },
+      include: { items: true },
+    });
+
     for (const line of lines) {
-      const itemResult = await client.query('INSERT INTO order_items(order_id,product_id,product_name,unit_price_kes,quantity,line_total_kes) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [order.id, line.product.id, line.product.name, line.product.price, line.quantity, line.product.price * line.quantity]);
-      items.push(itemResult.rows[0]);
-      if (line.product.stockQuantity !== null) await client.query('UPDATE products SET stock_quantity=stock_quantity-$1, updated_at=NOW() WHERE id=$2', [line.quantity, line.product.id]);
+      if (line.product.stockQuantity !== null) {
+        await tx.product.update({ where: { id: line.product.id }, data: { stockQuantity: { decrement: line.quantity } } });
+      }
     }
-    await client.query('INSERT INTO payments(order_id,provider,amount_kes,phone,status) VALUES($1,$2,$3,$4,$5)', [order.id, input.paymentMethod === 'mpesa' ? 'mpesa' : 'cash', total, input.customerPhone, 'pending']);
-    await client.query('COMMIT');
-    return { id: order.id, orderNumber: order.order_number, customerName: order.customer_name, customerPhone: order.customer_phone, deliveryType: order.delivery_type, deliveryAddress: order.delivery_address, status: order.status, paymentMethod: order.payment_method, paymentStatus: order.payment_status, subtotal: Number(order.subtotal_kes), discount: Number(order.discount_kes), deliveryFee: Number(order.delivery_fee_kes), serviceFee: Number(order.service_fee_kes), total: Number(order.total_kes), createdAt: order.created_at, items: items.map(i => ({ productId: i.product_id, productName: i.product_name, unitPrice: Number(i.unit_price_kes), quantity: i.quantity, lineTotal: Number(i.line_total_kes) })) };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally { client.release(); }
+
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      deliveryType: order.deliveryType,
+      deliveryAddress: order.deliveryAddress,
+      status: order.status,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      subtotal: order.subtotalKes,
+      discount: order.discountKes,
+      deliveryFee: order.deliveryFeeKes,
+      serviceFee: order.serviceFeeKes,
+      total: order.totalKes,
+      createdAt: order.createdAt,
+      items: order.items.map((item) => ({ productId: item.productId, productName: item.productName, unitPrice: item.unitPriceKes, quantity: item.quantity, lineTotal: item.lineTotalKes })),
+    };
+  }, { maxWait: 10_000, timeout: 20_000 });
 }
 
 export async function listOrders(page = 1, limit = 25) {
-  const offset = (page - 1) * limit;
-  if (!pool) {
-    return { orders: demoOrders.slice(offset, offset + limit).map(order => ({ ...order, items: demoOrderItems.filter(i => i.orderId === order.id) })), total: demoOrders.length };
+  const skip = (page - 1) * limit;
+  if (!prisma) {
+    return { orders: demoOrders.slice(skip, skip + limit).map((order) => ({ ...order, items: demoOrderItems.filter((item) => item.orderId === order.id) })), total: demoOrders.length };
   }
-  const [count, result] = await Promise.all([
-    pool.query('SELECT COUNT(*)::int AS total FROM orders'),
-    pool.query(`SELECT o.*, COALESCE(json_agg(json_build_object('productName',oi.product_name,'quantity',oi.quantity,'unitPrice',oi.unit_price_kes,'lineTotal',oi.line_total_kes)) FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN order_items oi ON oi.order_id=o.id GROUP BY o.id ORDER BY o.created_at DESC LIMIT $1 OFFSET $2`, [limit, offset])
+  const [total, rows] = await Promise.all([
+    prisma.order.count(),
+    prisma.order.findMany({ include: { items: true }, orderBy: { createdAt: 'desc' }, skip, take: limit }),
   ]);
-  return { orders: result.rows.map((r: any) => ({ id: r.id, orderNumber: r.order_number, customerName: r.customer_name, customerPhone: r.customer_phone, deliveryType: r.delivery_type, deliveryAddress: r.delivery_address, status: r.status, paymentMethod: r.payment_method, paymentStatus: r.payment_status, subtotal: Number(r.subtotal_kes), discount: Number(r.discount_kes), deliveryFee: Number(r.delivery_fee_kes), serviceFee: Number(r.service_fee_kes), total: Number(r.total_kes), createdAt: r.created_at, items: r.items })), total: Number(count.rows[0].total) };
+  return { orders: rows.map(mapAdminOrder), total };
 }
 
 export async function listCustomerOrders(userId: string, limit = 30) {
-  if (!pool) {
-    const orders = demoOrders.filter(order => order.userId === userId).slice(0, limit).map(order => ({
+  if (!prisma) {
+    return demoOrders.filter((order) => order.userId === userId).slice(0, limit).map((order) => ({
       ...order,
-      items: demoOrderItems.filter(item => item.orderId === order.id)
+      items: demoOrderItems.filter((item) => item.orderId === order.id),
     }));
-    return orders;
   }
-  const result = await pool.query(`
-    SELECT o.id, o.order_number, o.customer_name, o.status, o.payment_method, o.payment_status,
-           o.total_kes, o.created_at,
-           COALESCE(json_agg(json_build_object('productName', oi.product_name, 'quantity', oi.quantity, 'lineTotal', oi.line_total_kes))
-             FILTER (WHERE oi.id IS NOT NULL), '[]') AS items
-    FROM orders o
-    LEFT JOIN order_items oi ON oi.order_id = o.id
-    WHERE o.user_id = $1
-    GROUP BY o.id
-    ORDER BY o.created_at DESC
-    LIMIT $2
-  `, [userId, limit]);
-  return result.rows.map((row: any) => ({
-    id: row.id, orderNumber: row.order_number, customerName: row.customer_name, status: row.status,
-    paymentMethod: row.payment_method, paymentStatus: row.payment_status, total: Number(row.total_kes),
-    createdAt: row.created_at, items: row.items
+  const rows = await prisma.order.findMany({
+    where: { userId },
+    include: { items: true },
+    orderBy: { createdAt: 'desc' },
+    take: limit,
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    orderNumber: row.orderNumber,
+    customerName: row.customerName,
+    status: row.status,
+    paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
+    total: row.totalKes,
+    createdAt: row.createdAt,
+    items: row.items.map((item) => ({ productName: item.productName, quantity: item.quantity, lineTotal: item.lineTotalKes })),
   }));
 }
 
 export async function updateOrderStatus(id: string, status: OrderStatus) {
-  if (!pool) {
-    const order = demoOrders.find(o => o.id === id || o.orderNumber === id);
+  if (!prisma) {
+    const order = demoOrders.find((item) => item.id === id || item.orderNumber === id);
     if (!order) return null;
     if (order.status === 'cancelled' || order.status === 'completed') throw new Error('This order is already closed and cannot be changed.');
     order.status = status;
     if (status === 'completed' && order.paymentMethod === 'cash') order.paymentStatus = 'paid';
     return order;
   }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const found = await client.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [id]);
-    if (!found.rows[0]) { await client.query('ROLLBACK'); return null; }
-    const current = found.rows[0];
-    if (['cancelled','completed'].includes(current.status)) throw new Error('This order is already closed and cannot be changed.');
+
+  return prisma.$transaction(async (tx) => {
+    const locks = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`);
+    if (!locks.length) return null;
+    const current = await tx.order.findUnique({ where: { id }, include: { items: true } });
+    if (!current) return null;
+    if (['cancelled', 'completed'].includes(current.status)) throw new Error('This order is already closed and cannot be changed.');
+
     if (status === 'cancelled') {
-      const items = await client.query('SELECT product_id,quantity FROM order_items WHERE order_id=$1 AND product_id IS NOT NULL', [id]);
-      for (const item of items.rows) await client.query('UPDATE products SET stock_quantity=stock_quantity+$1 WHERE id=$2 AND stock_quantity IS NOT NULL', [item.quantity, item.product_id]);
+      for (const item of current.items) {
+        if (item.productId) {
+          await tx.product.updateMany({
+            where: { id: item.productId, stockQuantity: { not: null } },
+            data: { stockQuantity: { increment: item.quantity } },
+          });
+        }
+      }
     }
-    const updated = await client.query(`UPDATE orders SET status=$1,payment_status=CASE WHEN $1='completed' AND payment_method='cash' THEN 'paid' ELSE payment_status END,updated_at=NOW() WHERE id=$2 RETURNING *`, [status, id]);
-    if (status === 'completed' && current.payment_method === 'cash') await client.query(`UPDATE payments SET status='paid',updated_at=NOW() WHERE order_id=$1`, [id]);
-    await client.query('INSERT INTO audit_logs(action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4)', ['order.status.updated','order',id,JSON.stringify({ from: current.status, to: status })]);
-    await client.query('COMMIT');
-    const r = updated.rows[0];
-    return { id: r.id, orderNumber: r.order_number, status: r.status, total: Number(r.total_kes) };
-  } catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
+
+    const markCashPaid = status === 'completed' && current.paymentMethod === 'cash';
+    const updated = await tx.order.update({
+      where: { id },
+      data: { status, ...(markCashPaid ? { paymentStatus: 'paid' } : {}) },
+    });
+    if (markCashPaid) await tx.payment.updateMany({ where: { orderId: id }, data: { status: 'paid' } });
+    await tx.auditLog.create({
+      data: { action: 'order.status.updated', entityType: 'order', entityId: id, metadata: { from: current.status, to: status } },
+    });
+    return { id: updated.id, orderNumber: updated.orderNumber, status: updated.status, total: updated.totalKes };
+  }, { maxWait: 10_000, timeout: 20_000 });
 }
+
+function nairobiDayStart() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (type: string) => parts.find((part) => part.type === type)?.value || '00';
+  return new Date(`${value('year')}-${value('month')}-${value('day')}T00:00:00+03:00`);
+}
+
 export async function getOverview() {
-  if (!pool) {
+  if (!prisma) {
     const today = new Date().toDateString();
-    return { ordersToday: demoOrders.filter(o => new Date(o.createdAt).toDateString() === today).length, revenueToday: demoOrders.filter(o => new Date(o.createdAt).toDateString() === today && o.paymentStatus === 'paid').reduce((s,o) => s+o.total,0), pendingOrders: demoOrders.filter(o => ['pending','confirmed','preparing'].includes(o.status)).length, totalOrders: demoOrders.length, popularItems: demoProducts.filter(p => p.isFeatured).slice(0,4).map(p => ({ name:p.name, price:p.price })) };
+    return {
+      ordersToday: demoOrders.filter((order) => new Date(order.createdAt).toDateString() === today).length,
+      revenueToday: demoOrders.filter((order) => new Date(order.createdAt).toDateString() === today && order.paymentStatus === 'paid').reduce((sum, order) => sum + order.total, 0),
+      pendingOrders: demoOrders.filter((order) => ['pending', 'confirmed', 'preparing'].includes(order.status)).length,
+      totalOrders: demoOrders.length,
+      popularItems: demoProducts.filter((product) => product.isFeatured).slice(0, 4).map((product) => ({ name: product.name, price: product.price })),
+    };
   }
-  const result = await pool.query(`SELECT COUNT(*) FILTER (WHERE created_at::date=CURRENT_DATE)::int AS orders_today, COALESCE(SUM(total_kes) FILTER (WHERE created_at::date=CURRENT_DATE AND payment_status='paid'),0)::int AS revenue_today, COUNT(*) FILTER (WHERE status IN ('pending','confirmed','preparing'))::int AS pending_orders, COUNT(*)::int AS total_orders FROM orders`);
-  const popular = await pool.query(`SELECT product_name AS name,SUM(quantity)::int AS quantity FROM order_items GROUP BY product_name ORDER BY quantity DESC LIMIT 5`);
-  const r = result.rows[0];
-  return { ordersToday: r.orders_today, revenueToday: r.revenue_today, pendingOrders: r.pending_orders, totalOrders: r.total_orders, popularItems: popular.rows };
+  const start = nairobiDayStart();
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const todayFilter = { createdAt: { gte: start, lt: end } };
+  const [ordersToday, revenue, pendingOrders, totalOrders, popular] = await Promise.all([
+    prisma.order.count({ where: todayFilter }),
+    prisma.order.aggregate({ where: { ...todayFilter, paymentStatus: 'paid' }, _sum: { totalKes: true } }),
+    prisma.order.count({ where: { status: { in: ['pending', 'confirmed', 'preparing'] } } }),
+    prisma.order.count(),
+    prisma.orderItem.groupBy({ by: ['productName'], _sum: { quantity: true }, orderBy: { _sum: { quantity: 'desc' } }, take: 5 }),
+  ]);
+  return {
+    ordersToday,
+    revenueToday: revenue._sum.totalKes ?? 0,
+    pendingOrders,
+    totalOrders,
+    popularItems: popular.map((item) => ({ name: item.productName, quantity: item._sum.quantity ?? 0 })),
+  };
 }
+
 export async function getOrderByNumber(number: string, phone?: string) {
-  if (!pool) {
-    const order = demoOrders.find(o => o.orderNumber.toLowerCase() === number.toLowerCase() && (!phone || o.customerPhone.replace(/\D/g,'').slice(-9) === phone.replace(/\D/g,'').slice(-9)));
-    return order ? { ...order, items: demoOrderItems.filter(i => i.orderId === order.id) } : null;
+  if (!prisma) {
+    const order = demoOrders.find((item) => item.orderNumber.toLowerCase() === number.toLowerCase() && (!phone || phoneDigits(item.customerPhone) === phoneDigits(phone)));
+    return order ? { ...order, items: demoOrderItems.filter((item) => item.orderId === order.id) } : null;
   }
-  const result = await pool.query(`SELECT o.*,COALESCE(json_agg(json_build_object('productName',oi.product_name,'quantity',oi.quantity,'unitPrice',oi.unit_price_kes,'lineTotal',oi.line_total_kes)) FILTER(WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN order_items oi ON oi.order_id=o.id WHERE UPPER(o.order_number)=UPPER($1) AND ($2::text IS NULL OR RIGHT(regexp_replace(o.customer_phone,'[^0-9]','','g'),9)=RIGHT(regexp_replace($2,'[^0-9]','','g'),9)) GROUP BY o.id LIMIT 1`, [number, phone || null]);
-  const r = result.rows[0];
-  return r ? { id:r.id, orderNumber:r.order_number, customerName:r.customer_name, status:r.status, paymentMethod:r.payment_method, paymentStatus:r.payment_status, total:Number(r.total_kes), createdAt:r.created_at, items:r.items } : null;
+  const row = await prisma.order.findFirst({
+    where: { orderNumber: { equals: number, mode: 'insensitive' } },
+    include: { items: true },
+  });
+  if (!row || (phone && phoneDigits(row.customerPhone) !== phoneDigits(phone))) return null;
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber,
+    customerName: row.customerName,
+    status: row.status,
+    paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
+    total: row.totalKes,
+    createdAt: row.createdAt,
+    items: row.items.map((item) => ({ productName: item.productName, quantity: item.quantity, unitPrice: item.unitPriceKes, lineTotal: item.lineTotalKes })),
+  };
 }
+
 export async function listProductsForAdmin() {
-  if (!pool) return demoProducts;
-  const result = await pool.query('SELECT p.*,c.name AS category_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.created_at DESC');
-  return result.rows.map(mapProduct);
+  if (!prisma) return demoProducts;
+  const rows = await prisma.product.findMany({ include: { category: { select: { name: true } } }, orderBy: { createdAt: 'desc' } });
+  return rows.map(mapProduct);
 }
-export async function mutateProduct(action: 'create'|'update'|'delete', input: any, id?: string) {
-  if (!pool) {
-    if (action === 'delete') { const index = demoProducts.findIndex(p => p.id===id); if(index>=0) demoProducts.splice(index,1); return true; }
-    if (action === 'update') { const product = demoProducts.find(p=>p.id===id); if(!product) return null; Object.assign(product,input); return product; }
-    const category = categories.find(c=>c.id===input.categoryId) || categories[0];
-    const product = { id:`dish-${randomUUID()}`, name:input.name, slug:input.slug || input.name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), description:input.description, categoryId:input.categoryId || category.id, categoryName:category.name, price:input.price, imageUrl:input.imageUrl, badge:input.badge || null, isFeatured:!!input.isFeatured, isAvailable:input.isAvailable !== false, stockQuantity:null, prepMinutes:input.prepMinutes || 20, rating:4.7, reviewCount:0 } as ProductRecord;
-    demoProducts.unshift(product); return product;
+
+export async function mutateProduct(action: 'create' | 'update' | 'delete', input: any, id?: string) {
+  if (!prisma) {
+    if (action === 'delete') { const index = demoProducts.findIndex((product) => product.id === id); if (index >= 0) demoProducts.splice(index, 1); return true; }
+    if (action === 'update') { const product = demoProducts.find((item) => item.id === id); if (!product) return null; Object.assign(product, input); return product; }
+    const category = categories.find((item) => item.id === input.categoryId) || categories[0];
+    const product = {
+      id: `dish-${randomUUID()}`, name: input.name, slug: input.slug || input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      description: input.description, categoryId: input.categoryId || category.id, categoryName: category.name,
+      price: input.price, imageUrl: input.imageUrl, badge: input.badge || null, isFeatured: !!input.isFeatured,
+      isAvailable: input.isAvailable !== false, stockQuantity: null, prepMinutes: input.prepMinutes || 20, rating: 4.7, reviewCount: 0,
+    } as ProductRecord;
+    demoProducts.unshift(product);
+    return product;
   }
-  if (action === 'delete') { await pool.query('DELETE FROM products WHERE id=$1',[id]); return true; }
+
+  if (action === 'delete') {
+    if (!id) return false;
+    await prisma.product.deleteMany({ where: { id } });
+    return true;
+  }
   if (action === 'update') {
-    const result = await pool.query(`UPDATE products SET name=$1,description=$2,category_id=$3,price_kes=$4,image_url=$5,badge=$6,is_featured=$7,is_available=$8,updated_at=NOW() WHERE id=$9 RETURNING *`, [input.name,input.description,input.categoryId,input.price,input.imageUrl,input.badge || null,!!input.isFeatured,input.isAvailable !== false,id]);
-    if(!result.rows[0]) return null;
-    const cat = await pool.query('SELECT name FROM categories WHERE id=$1',[input.categoryId]);
-    return mapProduct({...result.rows[0],category_name:cat.rows[0]?.name || 'Menu'});
+    if (!id) return null;
+    const result = await prisma.product.updateMany({
+      where: { id },
+      data: {
+        name: input.name, description: input.description, categoryId: input.categoryId, priceKes: input.price,
+        imageUrl: input.imageUrl, badge: input.badge || null, isFeatured: !!input.isFeatured,
+        isAvailable: input.isAvailable !== false,
+      },
+    });
+    if (!result.count) return null;
+    const row = await prisma.product.findUnique({ where: { id }, include: { category: { select: { name: true } } } });
+    return row ? mapProduct(row) : null;
   }
-  const result = await pool.query(`INSERT INTO products(name,slug,description,category_id,price_kes,image_url,badge,is_featured,is_available,prep_minutes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,[input.name,input.slug || `${input.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${Date.now()}`,input.description,input.categoryId,input.price,input.imageUrl,input.badge || null,!!input.isFeatured,input.isAvailable !== false,input.prepMinutes || 20]);
-  const cat = await pool.query('SELECT name FROM categories WHERE id=$1',[input.categoryId]);
-  return mapProduct({...result.rows[0],category_name:cat.rows[0]?.name || 'Menu'});
+  const row = await prisma.product.create({
+    data: {
+      name: input.name,
+      slug: input.slug || `${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+      description: input.description,
+      categoryId: input.categoryId,
+      priceKes: input.price,
+      imageUrl: input.imageUrl,
+      badge: input.badge || null,
+      isFeatured: !!input.isFeatured,
+      isAvailable: input.isAvailable !== false,
+      prepMinutes: input.prepMinutes || 20,
+    },
+    include: { category: { select: { name: true } } },
+  });
+  return mapProduct(row);
 }
+
 export async function updatePaymentResult(checkoutRequestId: string, resultCode: number, receipt?: string, raw?: unknown) {
-  if (!pool) return false;
+  if (!prisma) return false;
   const status = resultCode === 0 ? 'paid' : 'failed';
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const payment = await client.query('UPDATE payments SET status=$1,provider_receipt=$2,raw_response=$3,updated_at=NOW() WHERE checkout_request_id=$4 RETURNING order_id', [status, receipt || null, raw ? JSON.stringify(raw) : null, checkoutRequestId]);
-    if (payment.rows[0]) await client.query('UPDATE orders SET payment_status=$1,updated_at=NOW() WHERE id=$2', [status, payment.rows[0].order_id]);
-    await client.query('COMMIT');
-    return !!payment.rows[0];
-  } catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
+  return prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findFirst({ where: { checkoutRequestId } });
+    if (!payment) return false;
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: { status, providerReceipt: receipt || null, rawResponse: jsonValue(raw) },
+    });
+    await tx.order.update({ where: { id: payment.orderId }, data: { paymentStatus: status } });
+    return true;
+  });
 }
+
 export async function attachMpesaRequest(orderId: string, data: { merchantRequestId?: string; checkoutRequestId?: string; raw?: unknown }) {
-  if (!pool) return;
-  await pool.query('UPDATE payments SET merchant_request_id=$1,checkout_request_id=$2,raw_response=$3,updated_at=NOW() WHERE order_id=$4', [data.merchantRequestId || null,data.checkoutRequestId || null,data.raw ? JSON.stringify(data.raw) : null,orderId]);
+  if (!prisma) return;
+  await prisma.payment.updateMany({
+    where: { orderId },
+    data: {
+      merchantRequestId: data.merchantRequestId || null,
+      checkoutRequestId: data.checkoutRequestId || null,
+      rawResponse: jsonValue(data.raw),
+    },
+  });
 }

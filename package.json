@@ -2,16 +2,27 @@
   "name": "craveza-restaurant-ordering",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/web", "apps/api"],
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
   "scripts": {
     "dev": "concurrently -k \"npm run dev -w @craveza/web\" \"npm run dev -w @craveza/api\"",
     "build": "npm run build -w @craveza/api && npm run build -w @craveza/web",
     "start": "npm run start -w @craveza/api",
     "db:seed": "npm run db:seed -w @craveza/api",
-    "typecheck": "npm run typecheck -w @craveza/api && npm run typecheck -w @craveza/web"
+    "typecheck": "npm run typecheck -w @craveza/api && npm run typecheck -w @craveza/web",
+    "db:generate": "npm run db:generate -w @craveza/api",
+    "db:migrate:dev": "npm run db:migrate:dev -w @craveza/api --",
+    "db:migrate:deploy": "npm run db:migrate:deploy -w @craveza/api",
+    "db:migrate:status": "npm run db:migrate:status -w @craveza/api",
+    "db:studio": "npm run db:studio -w @craveza/api",
+    "db:check": "npm run db:check -w @craveza/api"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
   },
-  "engines": { "node": ">=20.11" }
+  "engines": {
+    "node": ">=20.19"
+  }
 }

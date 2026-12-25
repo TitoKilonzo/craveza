@@ -7,3 +7,6 @@ dist
 coverage
 .DS_Store
 *.log
+
+# Generated Prisma Client is built during install/dev/build; do not commit it.
+/apps/api/src/generated/prisma/

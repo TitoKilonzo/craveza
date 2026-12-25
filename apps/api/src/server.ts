@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { createOrder, demoMode, findUserByEmail, findUserById, getCatalog, getOrderByNumber, getOverview, insertUser, listOrders, listProductsForAdmin, mutateProduct, pool, updateOrderStatus, updatePaymentResult, attachMpesaRequest, listCustomerOrders } from './store.js';
+import { createOrder, demoMode, findUserByEmail, findUserById, getCatalog, getOrderByNumber, getOverview, insertUser, listOrders, listProductsForAdmin, mutateProduct, prisma, updateOrderStatus, updatePaymentResult, attachMpesaRequest, listCustomerOrders } from './store.js';
 import type { OrderStatus, Role } from './types.js';
 
 const app = express();
@@ -52,7 +52,7 @@ function normalizeKenyanPhone(phone: string) {
 function darajaBase() { return process.env.MPESA_ENV === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke'; }
 async function initiateMpesa(order: any, phone: string) {
   const { MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY, MPESA_CALLBACK_URL } = process.env;
-  if (!pool) return { configured: false, message: 'Your order is saved. M-Pesa STK push requires PostgreSQL to be connected so payment callbacks can be recorded.' };
+  if (!prisma) return { configured: false, message: 'Your order is saved. M-Pesa STK push requires PostgreSQL to be connected so payment callbacks can be recorded.' };
   if (!MPESA_CONSUMER_KEY || !MPESA_CONSUMER_SECRET || !MPESA_SHORTCODE || !MPESA_PASSKEY || !MPESA_CALLBACK_URL) return { configured: false, message: 'M-Pesa is in setup mode. Your order is saved; complete Daraja sandbox configuration to send an STK push.' };
   const auth = Buffer.from(`${MPESA_CONSUMER_KEY}:${MPESA_CONSUMER_SECRET}`).toString('base64');
   const tokenResponse = await fetch(`${darajaBase()}/oauth/v1/generate?grant_type=client_credentials`, { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(10_000) });
@@ -72,7 +72,7 @@ async function initiateMpesa(order: any, phone: string) {
 
 app.get('/api/health', async (_req, res) => {
   let database = 'demo-memory';
-  if (pool) { try { await pool.query('SELECT 1'); database = 'connected'; } catch { database = 'unavailable'; } }
+  if (prisma) { try { await prisma.$queryRaw`SELECT 1`; database = 'connected'; } catch { database = 'unavailable'; } }
   res.json({ status: 'ok', service: 'craveza-restaurant-ordering-api', database, timestamp: new Date().toISOString() });
 });
 app.get('/api/catalog', async (_req, res, next) => { try { res.json(await getCatalog()); } catch (e) { next(e); } });
@@ -87,7 +87,7 @@ app.post('/api/auth/register', async (req, res, next) => {
     const user = await insertUser({ name: parsed.data.name, email, phone: parsed.data.phone || null, passwordHash, role: 'customer' });
     const safeUser = { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role };
     res.status(201).json({ token: tokenFor(safeUser), user: safeUser });
-  } catch (e: any) { if (e.code === '23505') return res.status(409).json({ message: 'An account with that email already exists.' }); next(e); }
+  } catch (e: any) { if (e.code === 'P2002' || e.code === '23505') return res.status(409).json({ message: 'An account with that email already exists.' }); next(e); }
 });
 app.post('/api/auth/login', async (req, res, next) => {
   try {
@@ -186,7 +186,16 @@ if (demoMode && !(await findUserByEmail((process.env.ADMIN_EMAIL || 'admin@crave
   const demoAdminHash = await bcrypt.hash(process.env.ADMIN_PASSWORD || 'ChangeThisBeforeDeployment123!', 12);
   await insertUser({ name: 'Craveza Admin', email: (process.env.ADMIN_EMAIL || 'admin@craveza.co.ke').toLowerCase(), phone: null, passwordHash: demoAdminHash, role: 'admin' });
 }
-const server = app.listen(port, () => console.log(`Craveza API listening on :${port} (${demoMode ? 'DEMO MODE' : 'PostgreSQL'})`));
-async function shutdown() { server.close(); if (pool) await pool.end(); process.exit(0); }
+if (prisma) {
+  try {
+    await prisma.$connect();
+    console.log('[database] Prisma Postgres connection established.');
+  } catch (error) {
+    console.error('[database] Could not connect to Prisma Postgres. Check DATABASE_URL and network access.', error);
+    process.exit(1);
+  }
+}
+const server = app.listen(port, () => console.log(`Craveza API listening on :${port} (${demoMode ? 'DEMO MODE' : 'Prisma Postgres'})`));
+async function shutdown() { server.close(); if (prisma) await prisma.$disconnect(); process.exit(0); }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
