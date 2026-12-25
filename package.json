@@ -1,0 +1,17 @@
+{
+  "name": "craveza-restaurant-ordering",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["apps/web", "apps/api"],
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev -w @craveza/web\" \"npm run dev -w @craveza/api\"",
+    "build": "npm run build -w @craveza/api && npm run build -w @craveza/web",
+    "start": "npm run start -w @craveza/api",
+    "db:seed": "npm run db:seed -w @craveza/api",
+    "typecheck": "npm run typecheck -w @craveza/api && npm run typecheck -w @craveza/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": { "node": ">=20.11" }
+}

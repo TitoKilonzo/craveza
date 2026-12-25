@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Craveza">
+  <rect width="64" height="64" rx="18" fill="#241811"/>
+  <circle cx="32" cy="39" r="17" fill="none" stroke="#F47735" stroke-width="4"/>
+  <path d="M23 39c5-6 13-6 18 0M26 46h12" fill="none" stroke="#F6D3A7" stroke-width="3" stroke-linecap="round"/>
+  <path d="M25 19c-4-5 3-7 0-11M33 19c-4-5 3-7 0-11M41 19c-4-5 3-7 0-11" fill="none" stroke="#F47735" stroke-width="3" stroke-linecap="round"/>
+</svg>

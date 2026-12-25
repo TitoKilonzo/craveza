@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="470" height="104" viewBox="0 0 470 104" role="img" aria-labelledby="title desc">
+  <title id="title">Craveza</title>
+  <desc id="desc">Craveza restaurant wordmark with a warm orange plate and rising steam emblem.</desc>
+  <rect x="2" y="2" width="100" height="100" rx="25" fill="#241811"/>
+  <circle cx="52" cy="58" r="25" fill="none" stroke="#F47735" stroke-width="5"/>
+  <path d="M38 59c7-8 21-8 28 0M42 68h20" fill="none" stroke="#F6D3A7" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 30c-5-7 4-9 0-15M56 30c-5-7 4-9 0-15M69 30c-5-7 4-9 0-15" fill="none" stroke="#F47735" stroke-width="3.5" stroke-linecap="round"/>
+  <text x="125" y="60" fill="#241811" font-family="Arial,sans-serif" font-size="51" font-weight="800" letter-spacing="-2.5">craveza</text>
+  <text x="128" y="83" fill="#8F7D70" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="3.2">A LITTLE BOLD IN EVERY BITE</text>
+</svg>
